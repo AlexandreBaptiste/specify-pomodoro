@@ -23,6 +23,7 @@ Application web de minuteur Pomodoro complète avec authentification utilisateur
 - **Authentification** : inscription/connexion par nom d'utilisateur + PIN (6 chiffres), support mode invité
 - **Sessions** : enregistrement et historique des sessions Pomodoro (types : `pomodoro`, `short_break`, `long_break`)
 - **Paramètres utilisateur** : durées personnalisables, thèmes (couleurs), sons de notification, démarrage automatique
+- **Suppression de compte** : suppression complète du compte avec confirmation par PIN, modale accessible (Escape, focus trap, aria), suppression en cascade de toutes les données associées
 - **Statistiques** : endpoints définis mais **non implémentés** (`StatsController` retourne des stubs vides)
 - **Classement** : business objects définis (`RankingEntry`, `Pagination`) mais **non implémenté**
 
@@ -45,6 +46,7 @@ Application web de minuteur Pomodoro complète avec authentification utilisateur
 | `POST` | `/api/sessions` | JWT | Enregistrer une session complétée |
 | `GET` | `/api/settings` | JWT | Récupérer les paramètres utilisateur |
 | `POST` | `/api/settings` | JWT | Sauvegarder les paramètres |
+| `DELETE` | `/api/auth/account` | JWT | Supprimer le compte (PIN requis, suppression en cascade) |
 | `GET` | `/api/stats/summary` | JWT | ⚠️ Stub — non implémenté |
 | `GET` | `/api/stats/ranking` | JWT | ⚠️ Stub — non implémenté |
 
@@ -205,30 +207,31 @@ Trois scripts PowerShell sont fournis dans `infrastructure/deployment/azure-cli/
 
 ## ✅ Lancement des tests
 
-> ⚠️ **Aucun projet de tests n'est actuellement configuré dans la solution.**
+Le projet de tests unitaires `PomodoroTimer.Api.Tests` est configuré dans la solution avec **16 tests** couvrant la fonctionnalité de suppression de compte.
 
-Le fichier `backend/PomodoroTimer.sln` contient uniquement le projet `PomodoroTimer.Api`. Pour ajouter des tests :
+### Exécuter les tests
 
 ```bash
-# Créer un projet de tests unitaires
 cd backend
-dotnet new xunit -n PomodoroTimer.Tests
-dotnet sln add PomodoroTimer.Tests/PomodoroTimer.Tests.csproj
-cd PomodoroTimer.Tests
-dotnet add reference ../PomodoroTimer.Api/PomodoroTimer.Api.csproj
-
-# Exécuter les tests
-dotnet test
+dotnet test PomodoroTimer.Api.Tests/PomodoroTimer.Api.Tests.csproj --verbosity normal
 ```
 
-**Packages recommandés pour les tests :**
+### Tests existants
 
-| Package | Usage |
-|---------|-------|
-| `xUnit` | Framework de tests |
-| `Moq` ou `NSubstitute` | Mocking des interfaces (`IAuthService`, `ISessionService`, `ISettingsService`) |
-| `FluentAssertions` | Assertions lisibles |
-| `Microsoft.AspNetCore.Mvc.Testing` | Tests d'intégration de l'API |
+| Classe de tests | Nb tests | Couverture |
+|----------------|----------|------------|
+| `AuthControllerDeleteAccountTests` | 8 | Validation PIN, codes HTTP, extraction JWT, délégation au service |
+| `AuthServiceDeleteAccountTests` | 4 | Vérification BCrypt, valeurs d'enum `DeleteAccountResult` |
+
+### Packages de tests installés
+
+| Package | Version | Usage |
+|---------|---------|-------|
+| `xunit` | 2.9.3 | Framework de tests |
+| `Moq` | 4.20.72 | Mocking des interfaces (`IAuthService`) |
+| `FluentAssertions` | 8.8.0 | Assertions lisibles |
+| `coverlet.collector` | 6.0.4 | Collecte de couverture de code |
+| `Microsoft.NET.Test.Sdk` | 17.14.0 | SDK de tests .NET |
 
 ---
 
@@ -246,7 +249,7 @@ ghc-workshop/
 │       ├── Properties/
 │       │   └── launchSettings.json          # Profils de lancement (port 5173)
 │       ├── Controllers/
-│       │   ├── AuthController.cs            # POST register/login (public)
+│       │   ├── AuthController.cs            # POST register/login, DELETE account (JWT requis)
 │       │   ├── SessionsController.cs        # GET/POST sessions (JWT requis)
 │       │   ├── SettingsController.cs        # GET/POST settings (JWT requis)
 │       │   └── StatsController.cs           # ⚠️ Stubs — GET summary/ranking non implémentés
@@ -255,7 +258,7 @@ ghc-workshop/
 │       │   ├── UserSettings.cs              # Préférences utilisateur (durées, thèmes, sons)
 │       │   └── PomodoroSession.cs           # Session : type, durée, complétée, date
 │       ├── Interfaces/
-│       │   ├── IAuthService.cs              # RegisterAsync, LoginAsync, GenerateJwtToken
+│       │   ├── IAuthService.cs              # RegisterAsync, LoginAsync, GenerateJwtToken, DeleteAccountAsync
 │       │   ├── ISessionService.cs           # RecordSessionAsync, GetSessionsAsync
 │       │   └── ISettingsService.cs          # GetSettingsAsync, SaveSettingsAsync
 │       ├── Services/
@@ -274,6 +277,7 @@ ghc-workshop/
 │       │   ├── RankingEntry.cs
 │       │   └── WeeklyStats.cs
 │       ├── Requests/                        # DTOs des requêtes API
+│       │   ├── DeleteAccountRequest.cs
 │       │   ├── LoginRequest.cs
 │       │   ├── RegisterRequest.cs
 │       │   ├── SessionRequest.cs
@@ -283,6 +287,12 @@ ghc-workshop/
 │           ├── RankingResponse.cs
 │           ├── SessionResponse.cs
 │           └── SettingsResponse.cs
+│   └── PomodoroTimer.Api.Tests/             # Tests unitaires (xUnit)
+│       ├── PomodoroTimer.Api.Tests.csproj
+│       └── Controllers/
+│           ├── AuthControllerDeleteAccountTests.cs
+│           └── Services/
+│               └── AuthServiceDeleteAccountTests.cs
 ├── frontend/                                # SPA Vue 3 + TypeScript
 │   ├── package.json                         # Dépendances npm, scripts (dev/build/preview)
 │   ├── vite.config.ts                       # Vite : plugin Vue, alias @, port 5000
@@ -298,25 +308,33 @@ ghc-workshop/
 │       ├── views/
 │       │   ├── HomeView.vue                 # Vue minuteur principal
 │       │   ├── ProfileView.vue              # Inscription / Connexion / Mode invité
-│       │   └── SettingsView.vue             # Paramètres utilisateur
+│       │   └── SettingsView.vue             # Paramètres utilisateur + zone danger (suppression compte)
+│       ├── components/
+│       │   ├── DeleteAccountModal.vue       # Modale de confirmation suppression de compte
+│       │   └── ui/                          # Composants UI réutilisables (Button, Card, Input)
 │       ├── stores/
-│       │   ├── auth.ts                      # Store Pinia : état auth, localStorage
+│       │   ├── auth.ts                      # Store Pinia : état auth, localStorage, deleteAccount
 │       │   ├── settings.ts                  # Store Pinia : paramètres, watch auto-save
 │       │   └── timer.ts                     # Store Pinia : logique minuteur, modes, notifications
 │       ├── api/
 │       │   ├── client.ts                    # Axios instance + intercepteurs JWT/401
-│       │   ├── auth.ts                      # API auth (register, login)
+│       │   ├── auth.ts                      # API auth (register, login, deleteAccount)
 │       │   ├── sessions.ts                  # API sessions (create, history)
 │       │   └── settings.ts                  # API settings (get, save)
 │       ├── types/
 │       │   └── index.ts                     # Types TS : SessionType, UserSettings, User, PomodoroSession
-│       ├── components/ui/                   # Composants UI réutilisables (Button, Card, Input)
 │       └── lib/
 │           └── utils.ts                     # Utilitaires (cn pour class merging)
 ├── sql/tables/                              # Scripts DDL pour la base de données
 │   ├── 01_users.sql                         # Table users (UNIQUEIDENTIFIER PK)
 │   ├── 02_user_settings.sql                 # Table user_settings (FK users, CASCADE)
 │   └── 03_pomodoro_sessions.sql             # Table pomodoro_sessions (FK users, CASCADE, CHECK constraints)
+├── docs/
+│   ├── constitution.md                      # Principes du projet (qualité, tests, UX, performance)
+│   └── product-requirements.md              # Exigences produit détaillées
+├── .spec-kit/specs/                         # Spécifications de fonctionnalités
+│   ├── _template.spec.md                    # Template de spec (7 sections en français)
+│   └── account-deletion.spec.md             # Spec suppression de compte
 └── infrastructure/deployment/
     ├── azure-cli/
     │   ├── 01_deploy-backend-with-azure-cli.ps1
@@ -385,7 +403,7 @@ ghc-workshop/
 7. **Swagger** : toujours activé, accessible à `/swagger` — utile pour tester les endpoints
 8. **Sessions types** : uniquement `pomodoro`, `short_break`, `long_break` — validé côté service
 9. **StatsController** : endpoints stubs à implémenter — les business objects existent déjà dans `BusinessObjects/`
-10. **Pas de tests** : aucun projet de test n'existe encore — à créer si nécessaire
+10. **Tests unitaires** : le projet `PomodoroTimer.Api.Tests` (xUnit + Moq + FluentAssertions) contient 16 tests — ajouter des tests pour toute nouvelle fonctionnalité
 
 ### Ajouter un nouvel endpoint
 
