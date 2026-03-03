@@ -51,4 +51,25 @@ public class SessionsController(ISessionService sessionService) : ControllerBase
         var sessions = await sessionService.GetSessionsAsync(userId, startDate, endDate, limit);
         return Ok(sessions);
     }
+
+    /// <summary>
+    /// Deletes a session by its identifier.
+    /// </summary>
+    [HttpDelete("{sessionId:int}")]
+    public async Task<IActionResult> DeleteSession(int sessionId)
+    {
+        var userIdClaim = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+        if (userIdClaim == null || !Guid.TryParse(userIdClaim, out var userId))
+        {
+            return Unauthorized(new { error = "Invalid user token" });
+        }
+
+        var deleted = await sessionService.DeleteSessionAsync(userId, sessionId);
+        if (!deleted)
+        {
+            return NotFound(new { error = "Session not found" });
+        }
+
+        return NoContent();
+    }
 }

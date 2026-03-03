@@ -83,4 +83,23 @@ public class SessionService(IDbConnectionFactory connectionFactory, ILogger<Sess
             CompletedAt = s.CompletedAt
         })];
     }
+
+    public async Task<bool> DeleteSessionAsync(Guid userId, int sessionId)
+    {
+        using var connection = connectionFactory.CreateConnection();
+
+        var rowsAffected = await connection.ExecuteAsync(
+            @"DELETE FROM pomodoro_sessions
+              WHERE id = @SessionId AND user_id = @UserId",
+            new { SessionId = sessionId, UserId = userId });
+
+        if (rowsAffected > 0)
+        {
+            logger.LogInformation("Session {SessionId} deleted for user {UserId}", sessionId, userId);
+            return true;
+        }
+
+        logger.LogWarning("Session {SessionId} not found for user {UserId}", sessionId, userId);
+        return false;
+    }
 }
