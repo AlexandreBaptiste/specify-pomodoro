@@ -6,7 +6,8 @@ import { settingsApi } from '@/api/settings'
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
-import { Volume2, Bell, BellOff } from 'lucide-vue-next'
+import { Volume2, Bell, BellOff, Trash2 } from 'lucide-vue-next'
+import DeleteAccountModal from '@/components/DeleteAccountModal.vue'
 
 const settingsStore = useSettingsStore()
 const authStore = useAuthStore()
@@ -14,6 +15,7 @@ const settings = ref(settingsStore.settings)
 const showSaveMessage = ref(false)
 const isSaving = ref(false)
 const saveError = ref('')
+const showDeleteModal = ref(false)
 
 const soundOptions = [
   { value: 'bell_1', label: 'Bell 1' },
@@ -307,6 +309,32 @@ function resetToDefaults() {
       >
         ✓ Settings saved successfully!
       </div>
+
+      <!-- Delete Account (authenticated users only) -->
+      <Card v-if="authStore.isAuthenticated" class="bg-red-500/10 backdrop-blur-sm border-red-500/30">
+        <CardHeader>
+          <CardTitle class="text-red-300">Danger Zone</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <p class="text-white/60 text-sm mb-4">
+            Once you delete your account, there is no going back. All your sessions and settings will be permanently removed.
+          </p>
+          <Button
+            variant="outline"
+            class="border-red-500/50 text-red-300 hover:bg-red-500/20"
+            @click="showDeleteModal = true"
+          >
+            <Trash2 class="h-4 w-4 mr-2" />
+            Delete My Account
+          </Button>
+        </CardContent>
+      </Card>
     </div>
+
+    <!-- Delete Account Modal -->
+    <DeleteAccountModal
+      v-if="showDeleteModal"
+      @close="showDeleteModal = false"
+    />
   </div>
 </template>

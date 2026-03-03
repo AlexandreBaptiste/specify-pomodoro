@@ -21,10 +21,13 @@ apiClient.interceptors.response.use(
   (response) => response,
   (error) => {
     if (error.response?.status === 401) {
-      // Clear auth data on 401
-      localStorage.removeItem('token')
-      localStorage.removeItem('user')
-      window.location.href = '/profile'
+      // Don't auto-redirect on account deletion (wrong PIN returns 401)
+      const isAccountDeletion = error.config?.url?.includes('/api/auth/account')
+      if (!isAccountDeletion) {
+        localStorage.removeItem('token')
+        localStorage.removeItem('user')
+        window.location.href = '/profile'
+      }
     }
     return Promise.reject(error)
   }

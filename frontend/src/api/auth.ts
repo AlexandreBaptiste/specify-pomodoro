@@ -25,5 +25,9 @@ export const authApi = {
   async login(data: LoginRequest): Promise<AuthResponse> {
     const response = await apiClient.post<AuthResponse>('/api/auth/login', data)
     return response.data
+  },
+
+  async deleteAccount(pin: string): Promise<void> {
+    await apiClient.delete('/api/auth/account', { data: { pin } })
   }
 }

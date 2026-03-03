@@ -80,6 +80,25 @@ export const useAuthStore = defineStore('auth', () => {
     localStorage.removeItem('token')
   }
 
+  async function deleteAccount(pin: string): Promise<boolean> {
+    error.value = ''
+    isLoading.value = true
+
+    try {
+      await authApi.deleteAccount(pin)
+      user.value = null
+      localStorage.removeItem('user')
+      localStorage.removeItem('token')
+      localStorage.removeItem('settings')
+      return true
+    } catch (err: any) {
+      error.value = err.response?.data?.message || 'Failed to delete account.'
+      return false
+    } finally {
+      isLoading.value = false
+    }
+  }
+
   function clearError() {
     error.value = ''
   }
@@ -93,6 +112,7 @@ export const useAuthStore = defineStore('auth', () => {
     register,
     login,
     logout,
+    deleteAccount,
     clearError
   }
 })
