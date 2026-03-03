@@ -1,1 +1,23 @@
 *.zip
+
+# .NET
+bin/
+obj/
+*.user
+*.suo
+*.cache
+*.vs/
+TestResults/
+coverage.cobertura.xml
+
+# Node / Frontend
+node_modules/
+dist/
+.env
+.env.*
+!.env.example
+
+# IDE
+.idea/
+*.swp
+*.swo
