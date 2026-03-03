@@ -145,6 +145,37 @@ public partial class AuthService(IDbConnectionFactory connectionFactory, IConfig
         return tokenHandler.WriteToken(token);
     }
 
+    public async Task<DeleteAccountResult> DeleteAccountAsync(Guid userId, string pin)
+    {
+        using var connection = connectionFactory.CreateConnection();
+
+        // Find user by ID
+        var user = await connection.QueryFirstOrDefaultAsync<User>(
+            "SELECT id, username, pin_hash AS PinHash, created_at FROM users WHERE id = @UserId",
+            new { UserId = userId });
+
+        if (user == null)
+        {
+            logger.LogWarning("User not found for deletion: {UserId}", userId);
+            return DeleteAccountResult.UserNotFound;
+        }
+
+        // Verify PIN
+        if (!BCrypt.Net.BCrypt.Verify(pin, user.PinHash))
+        {
+            logger.LogWarning("Invalid PIN for account deletion: {UserId}", userId);
+            return DeleteAccountResult.InvalidPin;
+        }
+
+        // Delete user (CASCADE handles user_settings and pomodoro_sessions)
+        await connection.ExecuteAsync(
+            "DELETE FROM users WHERE id = @UserId",
+            new { UserId = userId });
+
+        logger.LogInformation("Account deleted successfully: {UserId}", userId);
+        return DeleteAccountResult.Success;
+    }
+
     [GeneratedRegex(@"^\d{6}$")]
     private static partial Regex MyRegex();
 }
