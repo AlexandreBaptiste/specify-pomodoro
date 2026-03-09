@@ -1,5 +1,9 @@
 # 🍅 Pomodoro Timer — Full-Stack Application
 
+## Disclaimer
+
+Ce projet a été réalisé dans le cadre d'une formation Copilot avec Adrien [![GitHub](https://img.shields.io/badge/GitHub-Repository-blue?logo=github)](https://github.com/aperraudeau)
+
 ## ℹ️ Description du projet
 
 Application web de minuteur Pomodoro complète avec authentification utilisateur, suivi des sessions et personnalisation des paramètres.
